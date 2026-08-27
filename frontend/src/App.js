@@ -1,85 +1,88 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Layout, Menu } from 'antd';
+import ReactEcharts from 'echarts-for-react';
+
+const { Header, Content, Sider } = Layout;
 
 function App() {
-  // 定义状态变量，实时保存三个输入框里的字
-  const [input1, setInput1] = useState('');
-  const [input2, setInput2] = useState('');
-  const [input3, setInput3] = useState('');
-
-  // 定义状态变量，保存后端发回来的回复
-  const [getResult, setGetResult] = useState('');
-  const [postResult, setPostResult] = useState('');
-
-  // 发起 GET 请求
-  const handleGetRequest = () => {
+  const [selectedMenu, setSelectedMenu] = useState('1');
   
-    fetch(`http://localhost:8080/api/get_msg?word=${input1}`)
-      .then(response => response.json()) 
-      .then(data => {
-        setGetResult(data.result); 
-      })
-      .catch(error => console.error('GET 请求发生错误:', error));
+  const [chartData, setChartData] = useState({ names: [], counts: [] });
+
+  useEffect(() => {
+    if (selectedMenu === '1') {
+      // 去访问后端地址
+      fetch('http://127.0.0.1:8080/api/movie-stats')
+        .then(response => response.json())
+        .then(data => {
+          setChartData({
+            names: data.xAxisData,
+            counts: data.seriesData
+          });
+        });
+    }
+  }, [selectedMenu]);
+
+  // 配置 ECharts 图表长什么样
+  const getOption = () => {
+    return {
+      title: { text: '豆瓣电影评价人数 TOP 7', left: 'center' },
+      tooltip: { trigger: 'axis' },
+      xAxis: {
+        type: 'category',
+        data: chartData.names,
+        axisLabel: { interval: 0, rotate: 30 }
+      },
+      yAxis: { type: 'value' },
+      series: [{
+        name: '评价人数',
+        type: 'bar', 
+        data: chartData.counts,
+        itemStyle: { color: '#5470C6' }
+      }]
+    };
   };
 
-  // 发起 POST 请求
-  const handlePostRequest = () => {
-    fetch(`http://localhost:8080/api/post_msg?param=${input3}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json', 
-      },
-      body: JSON.stringify({ body_content: input2 }) 
-    })
-      .then(response => response.json())
-      .then(data => {
-        setPostResult(data.result);
-      })
-      .catch(error => console.error('POST 请求发生错误:', error));
-  };
+  const menuItems = [
+    { key: '1', label: '展示图表 A (豆瓣数据)' },
+    { key: '2', label: '展示图表 B (敬请期待)' },
+  ];
 
   return (
-    <div style={{ padding: '50px', fontFamily: 'sans-serif' }}>
-      <h2>我的全栈联调控制台</h2>
+    <Layout style={{ minHeight: '100vh' }}>
+      <Sider width={200} theme="dark">
+        <div style={{ height: '60px', color: 'white', textAlign: 'center', lineHeight: '60px', fontSize: '18px', fontWeight: 'bold' }}>
+          我的数据控制台
+        </div>
+        <Menu
+          theme="dark"
+          mode="inline"
+          defaultSelectedKeys={['1']}
+          items={menuItems}
+          onClick={(e) => setSelectedMenu(e.key)}
+        />
+      </Sider>
 
-      {/* ---------------- GET 请求测试区 ---------------- */}
-      <div style={{ marginBottom: '40px', padding: '20px', border: '2px solid #ccc', borderRadius: '10px' }}>
-        <h3>1. 纯读取：GET 请求测试</h3>
-        <input 
-          type="text" 
-          placeholder="给后端的参数 (word)..." 
-          value={input1} 
-          onChange={(e) => setInput1(e.target.value)} 
-          style={{ padding: '8px', marginRight: '10px', width: '200px' }}
-        />
-        <button onClick={handleGetRequest} style={{ padding: '8px 15px', cursor: 'pointer' }}>
-          发送 GET 请求
-        </button>
-        <p style={{ marginTop: '15px' }}><strong>后端返回的结果：</strong> <span style={{ color: 'blue', fontSize: '18px' }}>{getResult}</span></p>
-      </div>
+      <Layout>
+        <Header style={{ background: '#fff', padding: 0, textAlign: 'center', fontSize: '20px', fontWeight: 'bold' }}>
+          全栈数据可视化展示
+        </Header>
+        
+        <Content style={{ margin: '16px', padding: 24, background: '#fff', minHeight: 280 }}>
+          <h3 style={{ marginBottom: '30px' }}>当前视图: 菜单 {selectedMenu}</h3>
+          
+          {/* 判断逻辑：如果选了菜单 1，就显示 ECharts，否则显示敬请期待 */}
+          {selectedMenu === '1' ? (
+            <ReactEcharts option={getOption()} style={{ height: '400px', width: '100%' }} />
+          ) : (
+            <div style={{ border: '2px dashed #ccc', height: '400px', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#999' }}>
+              这里即将展示图表 B...
+            </div>
+          )}
 
-      {/* ---------------- POST 请求测试区 ---------------- */}
-      <div style={{ padding: '20px', border: '2px solid #ccc', borderRadius: '10px' }}>
-        <h3>2. 提交数据：POST 请求测试</h3>
-        <input 
-          type="text" 
-          placeholder="作为 Body 发送的内容..." 
-          value={input2} 
-          onChange={(e) => setInput2(e.target.value)} 
-          style={{ padding: '8px', marginRight: '10px', width: '200px' }}
-        />
-        <input 
-          type="text" 
-          placeholder="作为 Param 发送的内容..." 
-          value={input3} 
-          onChange={(e) => setInput3(e.target.value)} 
-          style={{ padding: '8px', marginRight: '10px', width: '200px' }}
-        />
-        <button onClick={handlePostRequest} style={{ padding: '8px 15px', cursor: 'pointer' }}>
-          发送 POST 请求
-        </button>
-        <p style={{ marginTop: '15px' }}><strong>后端返回的结果：</strong> <span style={{ color: 'green', fontSize: '18px' }}>{postResult}</span></p>
-      </div>
-    </div>
+        </Content>
+      </Layout>
+    </Layout>
   );
 }
 
